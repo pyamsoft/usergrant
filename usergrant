@@ -412,7 +412,7 @@ _parse_env_equals() {
   _parse_env_var="$1"
   _parse_env_required="$2"
 
-  _env_var="$(printf -- '%s' "${_parse_env_var}" | tr '=' ' ' | awk '{ print $2 }')"
+  _env_var="${_parse_env_var#*=}"
   if [ -z "${_env_var}" ]; then
     _elog 'Variable is required for --env=\n'
 
@@ -476,7 +476,7 @@ _parse_facl_equals() {
   _parse_facl_path="$1"
   _parse_facl_required="$2"
 
-  _facl_path="$(printf -- '%s' "${_parse_facl_path}" | tr '=' ' ' | awk '{ print $2 }')"
+  _facl_path="${_parse_facl_path#*=}"
   if [ -z "${_facl_path}" ]; then
     _elog 'Device path is required for --facl=\n'
 
@@ -597,7 +597,7 @@ main() {
 
     case "${_cmd}" in
     --from=*)
-      __from_user="$(printf -- '%s' "${_cmd}" | tr '=' ' ' | awk '{ print $2 }')"
+      __from_user="${_cmd#*=}"
       if [ -z "${__from_user}" ]; then
         __from_user=""
         _elog 'User is required for --from=\n'
@@ -631,7 +631,7 @@ main() {
       fi
       ;;
     --to=*)
-      __to_user="$(printf -- '%s' "${_cmd}" | tr '=' ' ' | awk '{ print $2 }')"
+      __to_user="${_cmd#*=}"
       if [ -z "${__to_user}" ]; then
         __to_user=""
         _elog 'User is required for --to=\n'
