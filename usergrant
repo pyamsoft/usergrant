@@ -226,7 +226,7 @@ _execto() {
   fi
 
   if [ "${_execto_executed}" -eq 0 ]; then
-    _elog 'Unable to evaluate environment, no valid runner (tried "%s") %s\n' "${__runner}" "${__from_user}" >&2
+    _elog 'Unable to evaluate environment, no valid runner (tried "%s") %s\n' "${__runner}" "${__to_user}" >&2
 
     unset _execto_executed
     return 1
