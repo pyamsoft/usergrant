@@ -735,7 +735,7 @@ main() {
   fi
 
   # Trap signals and cleanup
-  trap _cleanup INT TERM
+  trap _cleanup EXIT INT TERM
 
   if [ "${__run_x11_hooks}" -eq 1 ]; then
     _prepare_x11 || {
