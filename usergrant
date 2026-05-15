@@ -244,7 +244,7 @@ _grabenvvar() {
   _grabenvvar_var="$1"
   shift
 
-  _execfrom "$@" | grep "^${_evalenv_var}=" | tr '=' ' ' | awk '{ print $2 }' || {
+  _execfrom "$@" | grep "^${_grabenvvar_var}=" | cut -d= -f2- || {
     unset _grabenvvar_var
     return 1
   }
@@ -319,7 +319,7 @@ _prepenv() {
   if [ -z "${__adopted_env}" ]; then
     __adopted_env="${_prepenv_key}"
   else
-    if printf -- '%s\n' "${__adopted_env}" | grep -q "^${_prepenv_key}$" >/dev/null2 >&1; then
+    if printf -- '%s\n' "${__adopted_env}" | grep -q "^${_prepenv_key}$" >/dev/null 2>&1; then
       # Already adopted
       unset _prepenv_key
       unset _prepenv_value
@@ -357,7 +357,7 @@ _prepfacl() {
   if [ -z "${__facl_paths}" ]; then
     __facl_paths="${_prepfacl_path}"
   else
-    if printf -- '%s\n' "${__facl_paths}" | grep -q "^${_prepfacl_path}$" >/dev/null2 >&1; then
+    if printf -- '%s\n' "${__facl_paths}" | grep -q "^${_prepfacl_path}$" >/dev/null 2>&1; then
       # Already adopted
       unset _prepfacl_path
       return 0
