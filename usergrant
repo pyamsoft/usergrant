@@ -145,6 +145,7 @@ _revokefacl() {
       unset _facl
     done
     unset _facl
+    __granted_facl_paths=""
   fi
 
   return 0
@@ -528,6 +529,7 @@ _cleanup_x11() {
     _log 'Clean up X11 xhost access...\n'
 
     _execfrom xhost "-SI:localuser:${__to_user}" >/dev/null 2>&1
+    __run_x11_hooks=0
   fi
 
   return 0
@@ -657,7 +659,6 @@ main() {
       shift
 
       # Ensure this is a name
-      __to_user="$(id -u -n "${__to_user}")"
       if id -u -n "${__to_user}" >/dev/null 2>&1; then
         __to_user="$(id -u -n "${__to_user}")"
       else
