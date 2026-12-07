@@ -425,26 +425,29 @@ _parse_facl() {
 
 ##
 # Prepare X11 environment
+#
+# XAUTHORITY is only given to the "from" user for xhost, the "to" user is granted access via xhost instead of a cookie
 _prepare_x11_env() {
-  for _x11_var in DISPLAY XAUTHORITY; do
-    _x11_value="$(_evalenv "${_x11_var}")"
-    if [ -z "${_x11_value}" ]; then
-      _elog 'Environment variable %s is required but not defined for user %s\n' "${_x11_var}" "${__from_user}"
-      unset _x11_var
-      unset _x11_value
-      return 1
-    fi
+  _x11_display="$(_evalenv DISPLAY)"
+  if [ -z "${_x11_display}" ]; then
+    _elog 'Environment variable DISPLAY is required but not defined for user %s\n' "${__from_user}"
+    unset _x11_display
+    return 1
+  fi
 
-    _prepenv "${_x11_var}" "${_x11_value}" || {
-      unset _x11_var
-      unset _x11_value
-      return 1
-    }
-    _setenv_from "--setenv=${_x11_var}=${_x11_value}"
-  done
+  _prepenv "DISPLAY" "${_x11_display}" || {
+    unset _x11_display
+    return 1
+  }
+  _setenv_from "--setenv=DISPLAY=${_x11_display}"
 
-  unset _x11_var
-  unset _x11_value
+  _x11_xauth="$(_evalenv XAUTHORITY)"
+  if [ -n "${_x11_xauth}" ]; then
+    _setenv_from "--setenv=XAUTHORITY=${_x11_xauth}"
+  fi
+
+  unset _x11_display
+  unset _x11_xauth
   return 0
 }
 
