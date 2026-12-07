@@ -247,11 +247,16 @@ _grabenvvar() {
   _grabenvvar_var="$1"
   shift
 
-  _execfrom "$@" | grep "^${_grabenvvar_var}=" | cut -d= -f2- || {
-    unset _grabenvvar_var
-    return 1
-  }
+  _grabenvvar_value="$(_execfrom "$@" | grep "^${_grabenvvar_var}=" | cut -d= -f2-)"
   unset _grabenvvar_var
+
+  if [ -z "${_grabenvvar_value}" ]; then
+    unset _grabenvvar_value
+    return 1
+  fi
+
+  printf -- '%s\n' "${_grabenvvar_value}"
+  unset _grabenvvar_value
   return 0
 }
 
@@ -273,7 +278,7 @@ _evalenv() {
   fi
 
   # Try from systemctl
-  _grabenvvar "${_evalenv_var}" systemctl --user show-environment || {
+  _grabenvvar "${_evalenv_var}" systemctl --user show-environment 2>/dev/null || {
     # Fallback to env
     _grabenvvar "${_evalenv_var}" env || {
       unset _evalenv_var
