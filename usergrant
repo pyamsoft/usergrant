@@ -89,6 +89,41 @@ EOF
   )"
 }
 
+##
+# Grant an ACL to the "to" user and remember it for revocation
+#
+# Paths where the "to" user already has an ACL entry are left untouched so revocation does not destroy it
+_grant_acl() {
+  _grant_acl_path="$1"
+  _grant_acl_perms="$2"
+
+  if getfacl -p "${_grant_acl_path}" 2>/dev/null | grep -q "^user:${__to_user}:"; then
+    _log 'Skip facl %s, user %s already has an entry\n' "${_grant_acl_path}" "${__to_user}"
+    unset _grant_acl_path
+    unset _grant_acl_perms
+    return 0
+  fi
+
+  if ! setfacl -m "user:${__to_user}:${_grant_acl_perms}" "${_grant_acl_path}" >/dev/null 2>&1; then
+    _elog 'Failed to grant facl %s (%s) to user %s\n' "${_grant_acl_path}" "${_grant_acl_perms}" "${__to_user}"
+    unset _grant_acl_path
+    unset _grant_acl_perms
+    return 1
+  fi
+
+  _log 'Grant facl %s (%s) to user %s\n' "${_grant_acl_path}" "${_grant_acl_perms}" "${__to_user}"
+  if [ -z "${__granted_facl_paths}" ]; then
+    __granted_facl_paths="${_grant_acl_path}"
+  else
+    __granted_facl_paths="${_grant_acl_path}
+${__granted_facl_paths}"
+  fi
+
+  unset _grant_acl_path
+  unset _grant_acl_perms
+  return 0
+}
+
 __grantfacl() {
   if [ -n "${__facl_paths}" ]; then
     # Set the IFS to newline only
@@ -104,16 +139,13 @@ __grantfacl() {
     unset _old_ifs
 
     for _facl in "$@"; do
-      if [ -e "${_facl}" ] && getfacl "${_facl}" 2>/dev/null | grep -q "^user:${__from_user}:rw-$" >/dev/null 2>&1; then
-        if setfacl -m "user:${__to_user}:rw" "${_facl}" >/dev/null 2>&1; then
-          _log 'Grant facl %s to user %s' "${_facl}" "${__to_user}"
-          if [ -z "${__granted_facl_paths}" ]; then
-            __granted_facl_paths="${_facl}"
-          else
-            __granted_facl_paths="${_facl}
-${__granted_facl_paths}"
-          fi
-        fi
+      if [ -e "${_facl}" ] && getfacl -p "${_facl}" 2>/dev/null | grep -q "^user:${__from_user}:rw-$" >/dev/null 2>&1; then
+        _grant_acl "${_facl}" "rw" || {
+          unset _facl
+          return 1
+        }
+      else
+        _log 'Skip facl %s, user %s has no rw- entry' "${_facl}" "${__from_user}"
       fi
       unset _facl
     done
