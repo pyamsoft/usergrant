@@ -30,6 +30,7 @@ __runner="run0"
 
 __adopted_env=""
 __environment=""
+__from_environment=""
 
 __run_x11_hooks=0
 __run_audio_hooks=0
@@ -155,45 +156,31 @@ _revokefacl() {
 
 ##
 # Run a command as "from" user
+#
+# Only the "from" environment is passed, the "to" environment must never leak into "from" commands
 _execfrom() {
-  _execfrom_executed=0
-
-  if [ "${__runner}" = "run0" ]; then
-    if command -v run0 >/dev/null; then
-      # We must evaluate the environment for the "from" user since run0 may not setup the environment in this
-      # non-interactive shell
-
-      # Set the IFS to newline only
-      _old_ifs="${IFS}"
-      IFS="${_NEWLINE_IFS}"
-      # Assign the arguments to the "$@" array
-      #
-      # this will safely evaluate arguments with nested spaces without requiring eval
-      #
-      # shellcheck disable=SC2086
-      set -- ${__environment} "$@"
-      IFS="${_old_ifs}"
-      unset _old_ifs
-
-      _execfrom_executed=1
-
-      # shellcheck disable=SC2016
-      run0 --background="" -u "${__from_user}" "$@" || {
-        _elog 'Unable to use "run0" to execute command as %s.' "${__from_user}" >&2
-
-        unset _execfrom_executed
-        return 1
-      }
-    fi
-  fi
-
-  if [ "${_execfrom_executed}" -eq 0 ]; then
-    _elog 'Unable to evaluate environment, no valid runner (tried "%s") %s' "${__runner}" "${__from_user}" >&2
-    unset _execfrom_executed
+  if [ "${__runner}" != "run0" ] || ! command -v run0 >/dev/null; then
+    _elog 'Unable to evaluate environment, no valid runner (tried "%s") %s' "${__runner}" "${__from_user}"
     return 1
   fi
 
-  unset _execfrom_executed
+  # Set the IFS to newline only
+  _old_ifs="${IFS}"
+  IFS="${_NEWLINE_IFS}"
+  # Assign the arguments to the "$@" array
+  #
+  # this will safely evaluate arguments with nested spaces without requiring eval
+  #
+  # shellcheck disable=SC2086
+  set -- ${__from_environment} "$@"
+  IFS="${_old_ifs}"
+  unset _old_ifs
+
+  run0 --background="" -u "${__from_user}" "$@" || {
+    _elog 'Unable to use "run0" to execute command as %s.' "${__from_user}"
+    return 1
+  }
+
   return 0
 }
 
@@ -274,7 +261,7 @@ _evalenv() {
 }
 
 ##
-# Setup environment
+# Setup environment for the "to" user
 _setenv() {
   _setenv_arg="$1"
   if [ -z "${__environment}" ]; then
@@ -285,6 +272,21 @@ ${__environment}"
   fi
 
   unset _setenv_arg
+  return 0
+}
+
+##
+# Setup environment for the "from" user
+_setenv_from() {
+  _setenv_from_arg="$1"
+  if [ -z "${__from_environment}" ]; then
+    __from_environment="${_setenv_from_arg}"
+  else
+    __from_environment="${_setenv_from_arg}
+${__from_environment}"
+  fi
+
+  unset _setenv_from_arg
   return 0
 }
 
@@ -418,6 +420,31 @@ _parse_facl() {
   }
 
   unset _parse_facl_path
+  return 0
+}
+
+##
+# Prepare X11 environment
+_prepare_x11_env() {
+  for _x11_var in DISPLAY XAUTHORITY; do
+    _x11_value="$(_evalenv "${_x11_var}")"
+    if [ -z "${_x11_value}" ]; then
+      _elog 'Environment variable %s is required but not defined for user %s\n' "${_x11_var}" "${__from_user}"
+      unset _x11_var
+      unset _x11_value
+      return 1
+    fi
+
+    _prepenv "${_x11_var}" "${_x11_value}" || {
+      unset _x11_var
+      unset _x11_value
+      return 1
+    }
+    _setenv_from "--setenv=${_x11_var}=${_x11_value}"
+  done
+
+  unset _x11_var
+  unset _x11_value
   return 0
 }
 
@@ -600,8 +627,7 @@ main() {
       ;;
     --x11)
       __run_x11_hooks=1
-      _parse_env "DISPLAY" 1 || return 1
-      _parse_env "XAUTHORITY" 1 || return 1
+      _prepare_x11_env || return 1
       ;;
     --wayland)
       _parse_env "WAYLAND_DISPLAY" 1 || return 1
@@ -677,4 +703,4 @@ main() {
 }
 
 main "$@"
-exit $?
+exit "$?"
