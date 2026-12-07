@@ -32,7 +32,10 @@ __adopted_env=""
 __environment=""
 __from_environment=""
 
+__wayland_socket=""
+
 __run_x11_hooks=0
+__run_wayland_hooks=0
 __run_audio_hooks=0
 
 _log() {
@@ -82,12 +85,34 @@ Run a [command] as "to" user using granted environment and FACLs from the "from"
 -h | -H | --help                                          Show this help
 
 {shortcuts}
+--wayland                                                 Shortcut to adopt environment to run Wayland clients
 --x11                                                     Shortcut to adopt environment to run X11 clients
 --audio                                                   Shortcut to adopt environment to play audio via pipewire or pulseaudio
 
 --                                                        Stop processing command line arguments (needed if [command] starts with "-")
 EOF
   )"
+}
+
+##
+# Check that every permission in $2 is present in $1
+_acl_has_perms() {
+  for _acl_perm in r w x; do
+    case "$2" in
+    *"${_acl_perm}"*)
+      case "$1" in
+      *"${_acl_perm}"*) ;;
+      *)
+        unset _acl_perm
+        return 1
+        ;;
+      esac
+      ;;
+    esac
+  done
+
+  unset _acl_perm
+  return 0
 }
 
 ##
@@ -98,12 +123,23 @@ _grant_acl() {
   _grant_acl_path="$1"
   _grant_acl_perms="$2"
 
-  if getfacl -p "${_grant_acl_path}" 2>/dev/null | grep -q "^user:${__to_user}:"; then
-    _log 'Skip facl %s, user %s already has an entry' "${_grant_acl_path}" "${__to_user}"
+  _grant_acl_existing="$(getfacl -p "${_grant_acl_path}" 2>/dev/null | grep "^user:${__to_user}:" | cut -d: -f3 | cut -c1-3)"
+  if [ -n "${_grant_acl_existing}" ]; then
+    if ! _acl_has_perms "${_grant_acl_existing}" "${_grant_acl_perms}"; then
+      _elog 'Cannot grant facl %s (%s) to user %s, existing entry %s lacks permissions' "${_grant_acl_path}" "${_grant_acl_perms}" "${__to_user}" "${_grant_acl_existing}"
+      unset _grant_acl_existing
+      unset _grant_acl_path
+      unset _grant_acl_perms
+      return 1
+    fi
+
+    _log 'Skip facl %s, user %s already has entry %s' "${_grant_acl_path}" "${__to_user}" "${_grant_acl_existing}"
+    unset _grant_acl_existing
     unset _grant_acl_path
     unset _grant_acl_perms
     return 0
   fi
+  unset _grant_acl_existing
 
   if ! setfacl -m "user:${__to_user}:${_grant_acl_perms}" "${_grant_acl_path}" >/dev/null 2>&1; then
     _elog 'Failed to grant facl %s (%s) to user %s' "${_grant_acl_path}" "${_grant_acl_perms}" "${__to_user}"
@@ -485,6 +521,52 @@ _prepare_x11_env() {
 }
 
 ##
+# Prepare Wayland environment
+#
+# The "to" user has its own XDG_RUNTIME_DIR, so WAYLAND_DISPLAY is given as an absolute socket path
+_prepare_wayland_env() {
+  _wl_display="$(_evalenv WAYLAND_DISPLAY)"
+  if [ -z "${_wl_display}" ]; then
+    _elog 'Environment variable WAYLAND_DISPLAY is required but not defined for user %s' "${__from_user}"
+    unset _wl_display
+    return 1
+  fi
+
+  case "${_wl_display}" in
+  /*)
+    __wayland_socket="${_wl_display}"
+    ;;
+  *)
+    _wl_runtime="$(_evalenv XDG_RUNTIME_DIR)"
+    if [ -z "${_wl_runtime}" ]; then
+      _wl_runtime="/run/user/$(id -u "${__from_user}")"
+    fi
+    __wayland_socket="${_wl_runtime}/${_wl_display}"
+    unset _wl_runtime
+    ;;
+  esac
+  unset _wl_display
+
+  if [ ! -S "${__wayland_socket}" ]; then
+    _elog 'Wayland socket %s does not exist for user %s' "${__wayland_socket}" "${__from_user}"
+    return 1
+  fi
+
+  _prepenv "WAYLAND_DISPLAY" "${__wayland_socket}" || return 1
+  return 0
+}
+
+##
+# Prepare to share Wayland compositor access
+_prepare_wayland() {
+  _grant_acl "$(dirname "${__wayland_socket}")" "x" || return 1
+  _grant_acl "${__wayland_socket}" "rw" || return 1
+
+  _log 'Granted Wayland access %s => %s (%s)' "${__from_user}" "${__to_user}" "${__wayland_socket}"
+  return 0
+}
+
+##
 # Prepare to share X11 server access
 _prepare_x11() {
   if ! _execfrom xhost "+SI:localuser:${__to_user}" >/dev/null 2>&1; then
@@ -669,6 +751,10 @@ main() {
       __run_x11_hooks=1
       _prepare_x11_env || return 1
       ;;
+    --wayland)
+      __run_wayland_hooks=1
+      _prepare_wayland_env || return 1
+      ;;
     --audio)
       __run_audio_hooks=1
       ;;
@@ -706,6 +792,14 @@ main() {
   if [ "${__run_x11_hooks}" -eq 1 ]; then
     _prepare_x11 || {
       _elog 'Failed to prepare X11 environment from %s => %s' "${__from_user}" "${__to_user}"
+      _cleanup || return 1
+      return 1
+    }
+  fi
+
+  if [ "${__run_wayland_hooks}" -eq 1 ]; then
+    _prepare_wayland || {
+      _elog 'Failed to prepare Wayland environment from %s => %s' "${__from_user}" "${__to_user}"
       _cleanup || return 1
       return 1
     }
