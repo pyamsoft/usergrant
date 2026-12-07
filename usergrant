@@ -85,7 +85,7 @@ Run a [command] as "to" user using granted environment and FACLs from the "from"
 --x11                                                     Shortcut to adopt environment to run X11 clients
 --audio                                                   Shortcut to adopt environment to play audio via pipewire or pulseaudio
 
---                                                        Stop processing command line arguments
+--                                                        Stop processing command line arguments (needed if [command] starts with "-")
 EOF
   )"
 }
@@ -562,7 +562,7 @@ _resolve_user() {
 
 main() {
   # No commands print usage
-  if [ -z "$1" ]; then
+  if [ "$#" -eq 0 ]; then
     _usage || return 1
     return 1
   fi
@@ -636,7 +636,7 @@ main() {
     return 1
   fi
 
-  while [ -n "$1" ]; do
+  while [ "$#" -gt 0 ]; do
     _cmd="$1"
 
     case "${_cmd}" in
@@ -680,10 +680,17 @@ main() {
       shift
       break
       ;;
-    *)
+    '')
+      _elog 'Empty argument is not allowed\n'
+      return 1
+      ;;
+    -*)
       _elog 'Unrecognized option: %s' "${_cmd}"
       _usage || return 1
       return 1
+      ;;
+    *)
+      break
       ;;
     esac
 
