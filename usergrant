@@ -1,5 +1,7 @@
 #!/bin/sh
 
+set -f
+
 readonly VERSION="0.0.2"
 readonly PROGRAM="usergrant"
 
