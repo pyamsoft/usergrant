@@ -327,7 +327,7 @@ _prepenv() {
   if [ -z "${__adopted_env}" ]; then
     __adopted_env="${_prepenv_key}"
   else
-    if printf -- '%s\n' "${__adopted_env}" | grep -q "^${_prepenv_key}$" >/dev/null 2>&1; then
+    if printf -- '%s\n' "${__adopted_env}" | grep -Fqx -- "${_prepenv_key}" >/dev/null 2>&1; then
       # Already adopted
       unset _prepenv_key
       unset _prepenv_value
@@ -365,7 +365,7 @@ _prepfacl() {
   if [ -z "${__facl_paths}" ]; then
     __facl_paths="${_prepfacl_path}"
   else
-    if printf -- '%s\n' "${__facl_paths}" | grep -q "^${_prepfacl_path}$" >/dev/null 2>&1; then
+    if printf -- '%s\n' "${__facl_paths}" | grep -Fqx -- "${_prepfacl_path}" >/dev/null 2>&1; then
       # Already adopted
       unset _prepfacl_path
       return 0
