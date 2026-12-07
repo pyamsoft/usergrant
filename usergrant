@@ -80,7 +80,6 @@ Run a [command] as "to" user using granted environment and FACLs from the "from"
 -h | -H | --help                                          Show this help
 
 {shortcuts}
---wayland                                                 Shortcut to adopt environment to run wayland clients
 --x11                                                     Shortcut to adopt environment to run X11 clients
 --audio                                                   Shortcut to adopt environment to play audio via pipewire or pulseaudio
 
@@ -98,20 +97,20 @@ _grant_acl() {
   _grant_acl_perms="$2"
 
   if getfacl -p "${_grant_acl_path}" 2>/dev/null | grep -q "^user:${__to_user}:"; then
-    _log 'Skip facl %s, user %s already has an entry\n' "${_grant_acl_path}" "${__to_user}"
+    _log 'Skip facl %s, user %s already has an entry' "${_grant_acl_path}" "${__to_user}"
     unset _grant_acl_path
     unset _grant_acl_perms
     return 0
   fi
 
   if ! setfacl -m "user:${__to_user}:${_grant_acl_perms}" "${_grant_acl_path}" >/dev/null 2>&1; then
-    _elog 'Failed to grant facl %s (%s) to user %s\n' "${_grant_acl_path}" "${_grant_acl_perms}" "${__to_user}"
+    _elog 'Failed to grant facl %s (%s) to user %s' "${_grant_acl_path}" "${_grant_acl_perms}" "${__to_user}"
     unset _grant_acl_path
     unset _grant_acl_perms
     return 1
   fi
 
-  _log 'Grant facl %s (%s) to user %s\n' "${_grant_acl_path}" "${_grant_acl_perms}" "${__to_user}"
+  _log 'Grant facl %s (%s) to user %s' "${_grant_acl_path}" "${_grant_acl_perms}" "${__to_user}"
   if [ -z "${__granted_facl_paths}" ]; then
     __granted_facl_paths="${_grant_acl_path}"
   else
@@ -462,7 +461,7 @@ _parse_facl() {
 _prepare_x11_env() {
   _x11_display="$(_evalenv DISPLAY)"
   if [ -z "${_x11_display}" ]; then
-    _elog 'Environment variable DISPLAY is required but not defined for user %s\n' "${__from_user}"
+    _elog 'Environment variable DISPLAY is required but not defined for user %s' "${__from_user}"
     unset _x11_display
     return 1
   fi
@@ -664,9 +663,6 @@ main() {
       __run_x11_hooks=1
       _prepare_x11_env || return 1
       ;;
-    --wayland)
-      _parse_env "WAYLAND_DISPLAY" 1 || return 1
-      ;;
     --audio)
       __run_audio_hooks=1
       ;;
@@ -679,7 +675,7 @@ main() {
       break
       ;;
     *)
-      _elog 'Unrecognized option: %s\n' "${_cmd}"
+      _elog 'Unrecognized option: %s' "${_cmd}"
       _usage || return 1
       return 1
       ;;
