@@ -269,13 +269,13 @@ _evalenv() {
   _evalenv_var="$1"
 
   if [ -z "${__from_user}" ]; then
-    _elog 'Unable to evaluate environment, no "from" user' >&2
+    _elog 'Unable to evaluate environment, no "from" user'
     unset _evalenv_var
     return 1
   fi
 
   if [ -z "${_evalenv_var}" ]; then
-    _elog 'Unable to evaluate environment, no VAR passed for evaluation' >&2
+    _elog 'Unable to evaluate environment, no VAR passed for evaluation'
     unset _evalenv_var
     return 1
   fi
