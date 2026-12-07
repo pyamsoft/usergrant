@@ -199,44 +199,27 @@ _execfrom() {
 
 ##
 # Run a command as "to" user
+#
+# Returns the exit code of the command
 _execto() {
-  _execto_executed=0
-
-  if [ "${__runner}" = "run0" ]; then
-    if command -v run0 >/dev/null; then
-      # Set the IFS to newline only
-      _old_ifs="${IFS}"
-      IFS="${_NEWLINE_IFS}"
-      # Assign the arguments to the "$@" array
-      #
-      # this will safely evaluate arguments with nested spaces without requiring eval
-      #
-      # shellcheck disable=SC2086
-      set -- ${__environment} "$@"
-      IFS="${_old_ifs}"
-      unset _old_ifs
-
-      _execto_executed=1
-
-      # shellcheck disable=SC2016
-      run0 --background="" -u "${__to_user}" "$@" || {
-        _elog 'Unable to use "run0" to execute command as %s.' "${__to_user}" >&2
-
-        unset _execto_executed
-        return 1
-      }
-    fi
-  fi
-
-  if [ "${_execto_executed}" -eq 0 ]; then
-    _elog 'Unable to evaluate environment, no valid runner (tried "%s") %s' "${__runner}" "${__to_user}" >&2
-
-    unset _execto_executed
+  if [ "${__runner}" != "run0" ] || ! command -v run0 >/dev/null; then
+    _elog 'Unable to run command, no valid runner (tried "%s") %s' "${__runner}" "${__to_user}"
     return 1
   fi
 
-  unset _execto_executed
-  return 0
+  # Set the IFS to newline only
+  _old_ifs="${IFS}"
+  IFS="${_NEWLINE_IFS}"
+  # Assign the arguments to the "$@" array
+  #
+  # this will safely evaluate arguments with nested spaces without requiring eval
+  #
+  # shellcheck disable=SC2086
+  set -- ${__environment} "$@"
+  IFS="${_old_ifs}"
+  unset _old_ifs
+
+  run0 --background="" -u "${__to_user}" "$@"
 }
 
 ##
@@ -690,9 +673,8 @@ main() {
     }
   fi
 
-  _execto "$@" || return 1
-  return 0
+  _execto "$@"
 }
 
-main "$@" || exit 1
-exit 0
+main "$@"
+exit $?
