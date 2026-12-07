@@ -40,7 +40,7 @@ _log() {
   if [ -n "${_log_msg}" ]; then
     shift
 
-    printf -- "[%s] ${_log_msg}" "${PROGRAM}" "$@" || return 1
+    printf -- "[%s] ${_log_msg}\n" "${PROGRAM}" "$@" || return 1
   fi
 
   unset _log_msg
@@ -105,7 +105,7 @@ __grantfacl() {
     for _facl in "$@"; do
       if [ -e "${_facl}" ] && getfacl "${_facl}" 2>/dev/null | grep -q "^user:${__from_user}:rw-$" >/dev/null 2>&1; then
         if setfacl -m "user:${__to_user}:rw" "${_facl}" >/dev/null 2>&1; then
-          _log 'Grant facl %s to user %s\n' "${_facl}" "${__to_user}"
+          _log 'Grant facl %s to user %s' "${_facl}" "${__to_user}"
           if [ -z "${__granted_facl_paths}" ]; then
             __granted_facl_paths="${_facl}"
           else
@@ -139,9 +139,9 @@ _revokefacl() {
     for _facl in "$@"; do
       if [ -e "${_facl}" ]; then
         if setfacl -x "user:${__to_user}" "${_facl}" >/dev/null 2>&1; then
-          _log 'Revoke facl %s from user %s\n' "${_facl}" "${__to_user}"
+          _log 'Revoke facl %s from user %s' "${_facl}" "${__to_user}"
         else
-          _elog 'Failed to revoke facl %s from user :%s\n' "${_facl}" "${__to_user}"
+          _elog 'Failed to revoke facl %s from user %s' "${_facl}" "${__to_user}"
         fi
       fi
       unset _facl
@@ -179,7 +179,7 @@ _execfrom() {
 
       # shellcheck disable=SC2016
       run0 --background="" -u "${__from_user}" "$@" || {
-        _elog 'Unable to use "run0" to execute command as %s.\n' "${__from_user}" >&2
+        _elog 'Unable to use "run0" to execute command as %s.' "${__from_user}" >&2
 
         unset _execfrom_executed
         return 1
@@ -188,7 +188,7 @@ _execfrom() {
   fi
 
   if [ "${_execfrom_executed}" -eq 0 ]; then
-    _elog 'Unable to evaluate environment, no valid runner (tried "%s") %s\n' "${__runner}" "${__from_user}" >&2
+    _elog 'Unable to evaluate environment, no valid runner (tried "%s") %s' "${__runner}" "${__from_user}" >&2
     unset _execfrom_executed
     return 1
   fi
@@ -220,7 +220,7 @@ _execto() {
 
       # shellcheck disable=SC2016
       run0 --background="" -u "${__to_user}" "$@" || {
-        _elog 'Unable to use "run0" to execute command as %s.\n' "${__to_user}" >&2
+        _elog 'Unable to use "run0" to execute command as %s.' "${__to_user}" >&2
 
         unset _execto_executed
         return 1
@@ -229,7 +229,7 @@ _execto() {
   fi
 
   if [ "${_execto_executed}" -eq 0 ]; then
-    _elog 'Unable to evaluate environment, no valid runner (tried "%s") %s\n' "${__runner}" "${__to_user}" >&2
+    _elog 'Unable to evaluate environment, no valid runner (tried "%s") %s' "${__runner}" "${__to_user}" >&2
 
     unset _execto_executed
     return 1
@@ -266,13 +266,13 @@ _evalenv() {
   _evalenv_var="$1"
 
   if [ -z "${__from_user}" ]; then
-    _elog 'Unable to evaluate environment, no "from" user\n' >&2
+    _elog 'Unable to evaluate environment, no "from" user' >&2
     unset _evalenv_var
     return 1
   fi
 
   if [ -z "${_evalenv_var}" ]; then
-    _elog 'Unable to evaluate environment, no VAR passed for evaluation\n' >&2
+    _elog 'Unable to evaluate environment, no VAR passed for evaluation' >&2
     unset _evalenv_var
     return 1
   fi
@@ -340,13 +340,13 @@ ${__adopted_env}"
 
   if [ "${__runner}" = "run0" ]; then
     _prepenv_run0 "${_prepenv_key}" "${_prepenv_value}" || {
-      _elog 'Failed to prep run0 environment %s=%s\n' "${_prepenv_key}" "${_prepenv_value}"
+      _elog 'Failed to prep run0 environment %s=%s' "${_prepenv_key}" "${_prepenv_value}"
       unset _prepenv_key
       unset _prepenv_value
       return 1
     }
   else
-    _elog 'Unsupported runner program %s. Cannot prepare environment %s=%s\n' "${__runner}" "${_prepenv_key}" "${_prepenv_value}"
+    _elog 'Unsupported runner program %s. Cannot prepare environment %s=%s' "${__runner}" "${_prepenv_key}" "${_prepenv_value}"
     unset _prepenv_key
     unset _prepenv_value
     return 1
@@ -394,7 +394,7 @@ _parse_env() {
       }
     else
       if [ "${_parse_env_required}" -eq 1 ]; then
-        _elog 'Environment variable is required for %s\n' "${_parse_env_var}"
+        _elog 'Environment variable is required for %s' "${_parse_env_var}"
 
         unset _env_value
         unset _parse_env_var
@@ -404,7 +404,7 @@ _parse_env() {
     fi
     unset _env_value
   else
-    _log 'Variable is required for --env\n'
+    _elog 'Variable is required for --env'
 
     unset _parse_env_var
     unset _parse_env_required
@@ -422,7 +422,7 @@ _parse_env_equals() {
 
   _env_var="${_parse_env_var#*=}"
   if [ -z "${_env_var}" ]; then
-    _elog 'Variable is required for --env=\n'
+    _elog 'Variable is required for --env='
 
     unset _env_var
     unset _parse_env_var
@@ -441,7 +441,7 @@ _parse_env_equals() {
     }
   else
     if [ "${_parse_env_required}" -eq 1 ]; then
-      _elog 'Environment variable is required for %s\n' "${_parse_env_var}"
+      _elog 'Environment variable is required for %s' "${_parse_env_var}"
 
       unset _env_value
       unset _parse_env_var
@@ -468,7 +468,7 @@ _parse_facl() {
       return 1
     }
   else
-    _elog 'Device path is required for --facl\n'
+    _elog 'Device path is required for --facl'
 
     unset _parse_facl_path
     unset _parse_facl_required
@@ -486,7 +486,7 @@ _parse_facl_equals() {
 
   _facl_path="${_parse_facl_path#*=}"
   if [ -z "${_facl_path}" ]; then
-    _elog 'Device path is required for --facl=\n'
+    _elog 'Device path is required for --facl='
 
     unset _facl_path
     unset _parse_facl_path
@@ -503,7 +503,7 @@ _parse_facl_equals() {
     }
   else
     if [ "${_parse_facl_required}" -eq 1 ]; then
-      _elog 'Device path variable is required for %s\n' "${_parse_facl_path}"
+      _elog 'Device path variable is required for %s' "${_parse_facl_path}"
 
       unset _parse_facl_path
       unset _parse_facl_required
@@ -521,11 +521,11 @@ _parse_facl_equals() {
 # Prepare to share X11 server access
 _prepare_x11() {
   if ! _execfrom xhost "+SI:localuser:${__to_user}" >/dev/null 2>&1; then
-    _elog 'Failed to grant xhost access %s => %s\n' "${__from_user}" "${__to_user}"
+    _elog 'Failed to grant xhost access %s => %s' "${__from_user}" "${__to_user}"
     return 1
   fi
 
-  _log 'Granted xhost access %s => %s\n' "${__from_user}" "${__to_user}"
+  _log 'Granted xhost access %s => %s' "${__from_user}" "${__to_user}"
   return 0
 }
 
@@ -533,7 +533,7 @@ _prepare_x11() {
 # Cleanup shared audio server access
 _cleanup_x11() {
   if [ "${__run_x11_hooks}" -eq 1 ]; then
-    _log 'Clean up X11 xhost access...\n'
+    _log 'Clean up X11 xhost access...'
 
     _execfrom xhost "-SI:localuser:${__to_user}" >/dev/null 2>&1
     __run_x11_hooks=0
@@ -550,14 +550,14 @@ _prepare_audio() {
 
   # If module fails to load, well shit
   if [ -z "${__pactl_module_id}" ]; then
-    _elog 'Failed to setup %s module for audio\n' "${_PACTL_MODULE}"
+    _elog 'Failed to setup %s module for audio' "${_PACTL_MODULE}"
     return 1
   fi
 
   # As the to user, prepare to consume the socket
   _prepenv "PULSE_SERVER" "tcp:127.0.0.1:${_PACTL_PORT}" || return 1
 
-  _log 'Allow TCP connections to audio server at tcp:127.0.0.1:%s (%s)\n' "${_PACTL_PORT}" "${__pactl_module_id}"
+  _log 'Allow TCP connections to audio server at tcp:127.0.0.1:%s (%s)' "${_PACTL_PORT}" "${__pactl_module_id}"
   return 0
 }
 
@@ -566,7 +566,7 @@ _prepare_audio() {
 _cleanup_audio() {
   if [ "${__run_audio_hooks}" -eq 1 ]; then
     if [ -n "${__pactl_module_id}" ]; then
-      _log 'Clean up audio TCP module at tcp:127.0.0.1:%s (%s)\n' "${_PACTL_PORT}" "${__pactl_module_id}"
+      _log 'Clean up audio TCP module at tcp:127.0.0.1:%s (%s)' "${_PACTL_PORT}" "${__pactl_module_id}"
 
       # Teardown the TCP socket module
       _execfrom pactl unload-module "${__pactl_module_id}" >/dev/null 2>&1
@@ -596,7 +596,7 @@ main() {
   #
   # Maybe in the future we won't need to be root as long as we have certain CAPS but for now, root.
   if [ "$(id -u)" -ne 0 ]; then
-    _elog 'You must run this as root.\n\n'
+    _elog 'You must run this as root.'
     _usage || return 1
     return 1
   fi
@@ -609,7 +609,7 @@ main() {
       __from_user="${_cmd#*=}"
       if [ -z "${__from_user}" ]; then
         __from_user=""
-        _elog 'User is required for --from=\n'
+        _elog 'User is required for --from='
         return 1
       fi
 
@@ -617,7 +617,7 @@ main() {
       if id -u -n "${__from_user}" >/dev/null 2>&1; then
         __from_user="$(id -u -n "${__from_user}")"
       else
-        _elog 'Valid user is required for --from= (%s)\n' "${__from_user}"
+        _elog 'Valid user is required for --from= (%s)' "${__from_user}"
         return 1
       fi
       ;;
@@ -626,7 +626,7 @@ main() {
         __from_user="$2"
       else
         __from_user=""
-        _elog 'User is required for -F | --from\n'
+        _elog 'User is required for -F | --from'
         return 1
       fi
       shift
@@ -635,7 +635,7 @@ main() {
       if id -u -n "${__from_user}" >/dev/null 2>&1; then
         __from_user="$(id -u -n "${__from_user}")"
       else
-        _elog 'Valid user is required for -F | --from (%s)\n' "${__from_user}"
+        _elog 'Valid user is required for -F | --from (%s)' "${__from_user}"
         return 1
       fi
       ;;
@@ -643,7 +643,7 @@ main() {
       __to_user="${_cmd#*=}"
       if [ -z "${__to_user}" ]; then
         __to_user=""
-        _elog 'User is required for --to=\n'
+        _elog 'User is required for --to='
         return 1
       fi
 
@@ -651,7 +651,7 @@ main() {
       if id -u -n "${__to_user}" >/dev/null 2>&1; then
         __to_user="$(id -u -n "${__to_user}")"
       else
-        _elog 'Valid user is required for --to= (%s)\n' "${__to_user}"
+        _elog 'Valid user is required for --to= (%s)' "${__to_user}"
         return 1
       fi
       ;;
@@ -660,7 +660,7 @@ main() {
         __to_user="$2"
       else
         __to_user=""
-        _elog 'User is required for -T | --to\n'
+        _elog 'User is required for -T | --to'
         return 1
       fi
       shift
@@ -669,7 +669,7 @@ main() {
       if id -u -n "${__to_user}" >/dev/null 2>&1; then
         __to_user="$(id -u -n "${__to_user}")"
       else
-        _elog 'Valid user is required for -T | --to (%s)\n' "${__to_user}"
+        _elog 'Valid user is required for -T | --to (%s)' "${__to_user}"
         return 1
       fi
       ;;
@@ -714,7 +714,7 @@ main() {
       break
       ;;
     *)
-      _elog 'Unrecognized option: %s\n\n' "${_cmd}"
+      _elog 'Unrecognized option: %s\n' "${_cmd}"
       _usage || return 1
       return 1
       ;;
@@ -726,19 +726,19 @@ main() {
   unset _cmd
 
   if [ -z "${__from_user}" ]; then
-    _elog 'Must have target "--from"\n'
+    _elog 'Must have target "--from"'
     _usage || return 1
     return 1
   fi
 
   if [ -z "${__to_user}" ]; then
-    _elog 'Must have target "--to"\n'
+    _elog 'Must have target "--to"'
     _usage || return 1
     return 1
   fi
 
   if [ "${__from_user}" = "${__to_user}" ]; then
-    _elog '"from" and "to" user must not be the same: %s\n' "${__from_user}"
+    _elog '"from" and "to" user must not be the same: %s' "${__from_user}"
     return 1
   fi
 
