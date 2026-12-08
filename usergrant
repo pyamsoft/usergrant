@@ -579,7 +579,7 @@ _prepare_x11() {
 }
 
 ##
-# Cleanup shared audio server access
+# Cleanup X11
 _cleanup_x11() {
   if [ "${__run_x11_hooks}" -eq 1 ]; then
     _log 'Clean up X11 xhost access...'
